@@ -37,6 +37,10 @@ class GridWorldEnv(gym.Env):
 
     def _make_map(self):
         n=self.grid_size
+        # A non-random map is an obstacle-free canonical grid unless endpoints
+        # are explicitly randomized.
+        if not self.random_map and not self.randomize_endpoints:
+            return set(), (0, 0), (n - 1, n - 1)
         for _ in range(250):
             if self.randomize_endpoints:
                 start=tuple(map(int,self.np_random.integers(0,n,size=2)))
