@@ -50,7 +50,7 @@ def main():
         if mode=="w": writer.writeheader()
         episode=start_episode; state,_=env.reset(seed=seed+episode); ep_reward=0.; ep_steps=0; ep_collisions=0
         ep_losses=[]; rollout=RolloutBuffer() if alg=="ppo" else None
-        total_steps=0; rollout_steps=int(acfg.get("rollout_steps",1024))
+        total_steps=0; rollout_steps=int(acfg.get("rollout_steps",1024)); last_ppo_loss=""
         while episode<cfg["episodes"]:
             if alg=="ppo":
                 action,logp,value=agent.act(state)
@@ -70,7 +70,7 @@ def main():
                 episode+=1
                 row={"episode":episode,"algorithm":alg,"reward":ep_reward,"steps":ep_steps,
                      "success":int(info["success"]),"collisions":ep_collisions,
-                     "loss":float(np.mean(ep_losses)) if ep_losses else "",
+                     "loss":float(np.mean(ep_losses)) if ep_losses else last_ppo_loss,
                      "epsilon":getattr(agent,"epsilon","")}
                 if episode%cfg["eval_interval"]==0 or episode==cfg["episodes"]:
                     metrics=evaluate_agent(agent,env_cfg,alg,device,cfg["eval_episodes"],seed=100000+episode*100)
@@ -79,15 +79,13 @@ def main():
                         best=metrics["success_rate"]
                         save_checkpoint(f"outputs/checkpoints/{run}_best.pt",agent,alg,episode,cfg,best)
                     print(f"[{alg}] episode {episode}/{cfg['episodes']} | success={metrics['success_rate']:.3f} | eval_reward={metrics['eval_reward']:.2f}")
+                save_checkpoint(f"outputs/checkpoints/{run}_latest.pt",agent,alg,episode,cfg,best)
                 writer.writerow(row); f.flush()
                 ep_reward=0.; ep_steps=0; ep_collisions=0; ep_losses=[]
                 state,_=env.reset(seed=seed+episode)
             if alg=="ppo" and len(rollout)>=rollout_steps:
                 data=rollout.tensors(device,acfg["gamma"],acfg["gae_lambda"])
-                loss=agent.update(data); rollout.clear()
-                if episode>0: ep_losses.append(loss)
-            if alg!="ppo" and episode>0 and episode%cfg["eval_interval"]==0 and ep_steps==0:
-                save_checkpoint(f"outputs/checkpoints/{run}_latest.pt",agent,alg,episode,cfg,best)
+                last_ppo_loss=agent.update(data); rollout.clear()
         if alg=="ppo" and len(rollout):
             data=rollout.tensors(device,acfg["gamma"],acfg["gae_lambda"])
             agent.update(data)
