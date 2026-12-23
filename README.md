@@ -6,9 +6,9 @@ RLForge is an engineering-focused research platform for training and evaluating 
 
 - Custom Gymnasium GridWorld with configurable obstacle density, map size, step limits, and optional randomized start/goal positions.
 - DQN and Double DQN with experience replay, target networks, epsilon-greedy exploration, and correct time-limit bootstrapping.
-- PPO with actor-critic networks, fixed-horizon rollout collection, generalized advantage estimation, clipped policy updates, and deterministic evaluation.
+- PPO with actor-critic networks, fixed-horizon rollout collection, generalized advantage estimation, and clipped policy updates. PPO evaluation reports both greedy (argmax) and sampled-policy results so stochastic training performance is not confused with deterministic inference.
 - Checkpointing with model/optimizer state, training progress, Python/NumPy/PyTorch RNG state, and DQN replay/exploration state.
-- Evaluation metrics: success rate, reward, average episode/path length, and collision rate.
+- Evaluation metrics: success rate, reward, average episode/path length, and collision rate. PPO additionally logs sampled-policy metrics alongside deterministic metrics. Best-checkpoint selection prioritizes success rate and uses evaluation reward as a tie-breaker (sampled-policy metrics for PPO).
 - Colab notebook that clones the current GitHub main branch, installs dependencies, runs tests, trains all algorithms, evaluates checkpoints, and packages results.
 - Streamlit dashboard for saved experiment logs and trained-agent simulation.
 
