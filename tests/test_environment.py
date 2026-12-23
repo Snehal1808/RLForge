@@ -11,6 +11,7 @@ def test_env_api_and_observation():
 def test_fixed_map_goal():
     env=GridWorldEnv(grid_size=5,random_map=False,max_steps=20)
     env.reset(seed=1)
+    assert env.obstacles == set()
     for action in [3,3,3,3,1,1,1,1]:
         obs,r,term,trunc,info=env.step(action)
     assert term and info["success"]
