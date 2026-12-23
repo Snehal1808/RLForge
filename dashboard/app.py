@@ -58,7 +58,7 @@ with tab2:
                 env=GridWorldEnv(grid_size=grid_size,obstacle_density=density,max_steps=max_steps,random_map=True,ensure_path=True,render_mode="rgb_array")
                 state,_=env.reset(seed=int(seed)); frames=[]; total=0; collisions=0
                 for _ in range(max_steps):
-                    action=agent.act(state,explore=False) if alg!="ppo" else agent.act(state)[0]
+                    action=agent.act(state,explore=False) if alg!="ppo" else agent.act(state,deterministic=True)[0]
                     state,r,term,trunc,info=env.step(action); total+=r; collisions+=int(info["collision"])
                     frames.append(env.render())
                     if term or trunc: break
