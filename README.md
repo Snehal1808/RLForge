@@ -1,60 +1,106 @@
 # RLForge — Deep Reinforcement Learning for Autonomous Navigation
 
-RLForge is a research-oriented platform for training and evaluating autonomous navigation agents in configurable grid-world environments. It includes PyTorch implementations of DQN, Double DQN, and PPO, reproducible experiment logging, checkpointing, evaluation utilities, and a Streamlit dashboard.
+RLForge is an engineering-focused research platform for training and evaluating autonomous navigation agents in configurable Gymnasium grid worlds. It provides PyTorch implementations of DQN, Double DQN, and PPO, reproducible experiment logs, resumable checkpoints, evaluation utilities, and a Streamlit dashboard.
 
-## Included
-- Custom Gymnasium GridWorld with configurable maps and obstacles.
-- DQN and Double DQN with replay buffers and target networks.
-- PPO with an actor-critic network, rollout buffer, GAE, and clipped objective.
-- Training/evaluation scripts, YAML configs, CSV metrics, and checkpoints.
-- Streamlit dashboard for inspecting saved runs and running trained agents.
-- Google Colab notebook: `notebooks/RLForge_Colab_Training.ipynb`.
+## Features
+
+- Custom Gymnasium GridWorld with configurable obstacle density, map size, step limits, and optional randomized start/goal positions.
+- DQN and Double DQN with experience replay, target networks, epsilon-greedy exploration, and correct time-limit bootstrapping.
+- PPO with actor-critic networks, fixed-horizon rollout collection, generalized advantage estimation, clipped policy updates, and deterministic evaluation.
+- Checkpointing with model/optimizer state, training progress, Python/NumPy/PyTorch RNG state, and DQN replay/exploration state.
+- Evaluation metrics: success rate, reward, average episode/path length, and collision rate.
+- Colab notebook that clones the current GitHub main branch, installs dependencies, runs tests, trains all algorithms, evaluates checkpoints, and packages results.
+- Streamlit dashboard for saved experiment logs and trained-agent simulation.
+
+## Repository structure
+
+```text
+RLForge/
+├── agents/                 # DQN, Double DQN, PPO
+├── buffers/                # Replay and PPO rollout buffers
+├── configs/                # YAML experiment configurations
+├── dashboard/              # Streamlit interface
+├── environments/           # GridWorld, map generator, wrappers
+├── evaluation/             # Checkpoint evaluation and metrics
+├── networks/               # Q-network and actor-critic
+├── notebooks/              # Google Colab training notebook
+├── tests/                  # Unit tests
+├── training/               # Training loop and utilities
+├── outputs/                # Generated logs and checkpoints (git-ignored)
+├── requirements.txt
+└── README.md
+```
 
 ## Quick start
 
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+Python 3.10+ is recommended.
 
-# Train one algorithm
+```bash
+git clone https://github.com/Snehal1808/RLForge.git
+cd RLForge
+
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+
+pip install -r requirements.txt
+pip install pytest
+
+# Validate source and environment
+python -m compileall -q agents buffers environments evaluation networks training dashboard
+python -m pytest -q
+
+# Train algorithms
 python -m training.train --algorithm dqn --config configs/dqn.yaml
 python -m training.train --algorithm double_dqn --config configs/double_dqn.yaml
 python -m training.train --algorithm ppo --config configs/ppo.yaml
 
-# Evaluate a checkpoint
-python -m evaluation.evaluate --checkpoint outputs/checkpoints/dqn_best.pt --episodes 200
+# Evaluate a trained checkpoint
+python -m evaluation.evaluate --checkpoint outputs/checkpoints/dqn_seed42_best.pt --episodes 200
 
 # Launch dashboard
 streamlit run dashboard/app.py
 ```
 
-## Observation and action design
-The initial observation is a flat float vector containing normalized agent coordinates, normalized goal coordinates, and a local/global occupancy representation. The action space is discrete: up, down, left, right. This keeps the first implementation compact and makes the algorithms easy to compare. The map is included in each observation, so agents can react to different layouts.
+## Google Colab
+
+Open [RLForge_Colab_Training.ipynb](notebooks/RLForge_Colab_Training.ipynb). The notebook clones or fast-forwards this repository's `main` branch into `/content/RLForge`, installs dependencies, runs compile and unit tests, trains DQN / Double DQN / PPO, evaluates best checkpoints, plots logs, and downloads a results ZIP.
+
+Run the notebook from top to bottom in a fresh runtime. GPU is optional; the implementation supports CPU training. Start with the supplied episode budgets to verify the pipeline before increasing compute.
+
+## Observation and actions
+
+The observation is a flat float vector containing normalized agent coordinates, normalized goal coordinates, and a flattened binary obstacle map. The action space is discrete: up, down, left, right. The full obstacle layout is observable to the agent.
 
 ## Reward design
-Default rewards are configurable in each YAML file:
+
+Default YAML reward values are starting experimental settings:
 - Goal reached: +100
 - Valid movement: -1
-- Obstacle or boundary collision: -10
-- Episode truncated by step limit: -20
+- Obstacle or boundary collision: -10 (in addition to step cost)
+- Step-limit truncation: -20
 
-Reward values are starting settings, not claims of optimality. Change them only through controlled experiments.
+Reward values should be changed only in controlled experiments.
 
-## Reproducibility
-Set `seed` in the YAML config. Training writes:
+## Reproducibility and outputs
+
+Set the `seed` in each YAML configuration. Training writes:
 - `outputs/logs/<run_name>.csv`
 - `outputs/checkpoints/<run_name>_latest.pt`
 - `outputs/checkpoints/<run_name>_best.pt`
 
-Checkpoints include model and optimizer states, episode/step counters, configuration, and RNG states. DQN checkpoints also save replay-buffer contents and epsilon state so training can resume more faithfully.
+DQN checkpoints include replay memory and epsilon/exploration RNG state. Checkpoints also preserve Python, NumPy, PyTorch, and available CUDA RNG states. Resume training with:
 
-## Colab
-Open `notebooks/RLForge_Colab_Training.ipynb`. Upload/extract the project ZIP in Colab or clone your GitHub repository, then set `PROJECT_DIR` in the notebook. The notebook installs dependencies, optionally selects GPU, trains algorithms, evaluates checkpoints, and downloads results.
+```bash
+python -m training.train --algorithm dqn --config configs/dqn.yaml --resume outputs/checkpoints/dqn_seed42_latest.pt
+```
 
-## Research cautions
-- Use separate training, validation, and test seeds/maps. Do not tune on the test set.
-- Compare algorithms with equal environment budgets and multiple independent seeds.
-- Report success rate, reward, path length, collision rate, and uncertainty (e.g. mean ± standard deviation across seeds).
-- A grid-world result is a controlled benchmark, not evidence of real-world robotic safety.
+For research comparisons, train each algorithm with multiple independent seeds and equal environment-interaction budgets. Keep validation and held-out test map seeds separate. Report mean and standard deviation, not a single best run.
+
+## Research limitations
+
+The grid-world benchmark is a controlled navigation experiment. Results do not establish real-world robotic navigation capability or safety. Generalization to unseen maps, endpoint configurations, obstacle densities, and larger environments must be measured explicitly.
+
+## Project status
+
+The repository provides the implementation and experiment infrastructure. Training performance and algorithm superiority should only be claimed after successful runs, saved artifacts, and reproducible evaluation.
