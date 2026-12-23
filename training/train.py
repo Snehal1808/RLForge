@@ -89,6 +89,9 @@ def main():
         agent.load_state_dict(data["agent"])
         start_episode = int(data["episode"])
         best = float(data.get("best_score", best))
+        # Older checkpoints stored only success_rate (0..1), not the composite score.
+        if best <= 1.0:
+            best = -float("inf")
         restore_rng(data)
 
     os.makedirs("outputs/logs", exist_ok=True)
