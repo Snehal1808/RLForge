@@ -1,0 +1,10 @@
+numpy>=1.26,<3
+torch>=2.2
+gymnasium>=0.29,<2
+matplotlib>=3.8
+pandas>=2.1
+pyyaml>=6.0
+streamlit>=1.32
+plotly>=5.18
+tensorboard>=2.15
+pytest>=8.0
