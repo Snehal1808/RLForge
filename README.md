@@ -104,3 +104,16 @@ The grid-world benchmark is a controlled navigation experiment. Results do not e
 ## Project status
 
 The repository provides the implementation and experiment infrastructure. Training performance and algorithm superiority should only be claimed after successful runs, saved artifacts, and reproducible evaluation.
+
+## Training diagnostics and stability controls
+
+The current training configurations include several safeguards for more informative experiments:
+
+- DQN and Double DQN honor `train_frequency`; target-network synchronization is counted in optimizer updates rather than raw environment steps.
+- DQN checkpoints preserve the optimizer-step counter so resumed runs keep the target-update schedule consistent.
+- The starter DQN configurations use a longer epsilon-decay horizon to maintain exploration for more of the training run.
+- PPO uses an optional approximate-KL limit (`target_kl`) to stop an update epoch early when policy movement becomes too large.
+- PPO training CSVs include policy loss, value loss, entropy, approximate KL, clip fraction, and whether the KL guard stopped an update.
+- Evaluation uses 100 episodes per checkpoint in the starter YAML files. PPO reports deterministic and sampled-policy results separately.
+
+These changes improve training control and observability; they do not guarantee that an agent has converged. Compare multiple seeds and inspect held-out evaluation results before claiming success.
