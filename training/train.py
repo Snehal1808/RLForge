@@ -103,6 +103,8 @@ def main():
         "loss", "epsilon", "eval_reward", "success_rate", "avg_path_length",
         "collision_rate", "stochastic_eval_reward", "stochastic_success_rate",
         "stochastic_avg_path_length", "stochastic_collision_rate",
+        "ppo_policy_loss", "ppo_value_loss", "ppo_entropy", "ppo_approx_kl",
+        "ppo_clip_fraction", "ppo_early_stopped",
     ]
     mode = "a" if args.resume and os.path.exists(log_path) else "w"
     with open(log_path, mode, newline="", encoding="utf-8") as f:
@@ -144,6 +146,12 @@ def main():
                     "collisions": ep_collisions,
                     "loss": float(np.mean(ep_losses)) if ep_losses else last_ppo_loss,
                     "epsilon": getattr(agent, "epsilon", ""),
+                    "ppo_policy_loss": getattr(agent, "last_update_stats", {}).get("policy_loss", ""),
+                    "ppo_value_loss": getattr(agent, "last_update_stats", {}).get("value_loss", ""),
+                    "ppo_entropy": getattr(agent, "last_update_stats", {}).get("entropy", ""),
+                    "ppo_approx_kl": getattr(agent, "last_update_stats", {}).get("approx_kl", ""),
+                    "ppo_clip_fraction": getattr(agent, "last_update_stats", {}).get("clip_fraction", ""),
+                    "ppo_early_stopped": getattr(agent, "last_update_stats", {}).get("early_stopped", ""),
                 }
                 if episode % cfg["eval_interval"] == 0 or episode == cfg["episodes"]:
                     metrics = evaluate_agent(
