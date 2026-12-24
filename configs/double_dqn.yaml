@@ -2,7 +2,7 @@ algorithm: double_dqn
 seed: 42
 episodes: 3000
 eval_interval: 100
-eval_episodes: 30
+eval_episodes: 100
 device: auto
 run_name: double_dqn_seed42
 environment:
@@ -25,6 +25,6 @@ agent:
   target_update_interval: 500
   epsilon_start: 1.0
   epsilon_end: 0.05
-  epsilon_decay_steps: 50000
+  epsilon_decay_steps: 150000
   hidden_dim: 128
   gradient_clip: 10.0
