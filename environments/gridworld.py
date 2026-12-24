@@ -88,8 +88,8 @@ class GridWorldEnv(gym.Env):
         if collision: reward+=self.collision_reward
         else: self.agent_pos=nxt
         distance=self._distance(self.agent_pos,self.goal_pos)
-        # Potential-based shaping: reward progress toward the goal while
-        # preserving the original task reward when the scale is zero.
+        # Distance-progress shaping rewards moves toward the goal and penalizes
+        # moves away from it. A zero scale preserves the original reward.
         if self.distance_reward_scale:
             reward += self.distance_reward_scale * (self._previous_distance - distance)
         self._previous_distance=distance
