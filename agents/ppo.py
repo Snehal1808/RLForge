@@ -66,7 +66,8 @@ class PPOAgent:
                     1 + self.cfg["clip_coef"],
                 ) * advantages[batch]
                 policy_loss = -torch.minimum(unclipped, clipped).mean()
-                value_loss = F.mse_loss(values, data["returns"][batch])
+                # Huber loss is less sensitive to large early critic-target errors.
+                value_loss = F.smooth_l1_loss(values, data["returns"][batch])
                 entropy = distribution.entropy().mean()
                 loss = (
                     policy_loss
