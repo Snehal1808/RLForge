@@ -2,7 +2,7 @@ algorithm: ppo
 seed: 42
 episodes: 3000
 eval_interval: 100
-eval_episodes: 30
+eval_episodes: 100
 device: auto
 run_name: ppo_seed42
 environment:
@@ -27,3 +27,4 @@ agent:
   rollout_steps: 1024
   hidden_dim: 128
   gradient_clip: 0.5
+  target_kl: 0.03
