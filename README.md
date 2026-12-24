@@ -56,7 +56,7 @@ python -m training.train --algorithm double_dqn --config configs/double_dqn.yaml
 python -m training.train --algorithm ppo --config configs/ppo.yaml
 
 # Evaluate a trained checkpoint
-python -m evaluation.evaluate --checkpoint outputs/checkpoints/dqn_seed42_best.pt --episodes 200
+python -m evaluation.evaluate --checkpoint outputs/checkpoints/dqn_seed42_best.pt --episodes 200 --seed-count 5
 
 # Launch dashboard
 streamlit run dashboard/app.py
@@ -115,5 +115,8 @@ The current training configurations include several safeguards for more informat
 - PPO uses an optional approximate-KL limit (`target_kl`) to stop an update epoch early when policy movement becomes too large.
 - PPO training CSVs include policy loss, value loss, entropy, approximate KL, clip fraction, and whether the KL guard stopped an update.
 - Evaluation uses 100 episodes per checkpoint in the starter YAML files. PPO reports deterministic and sampled-policy results separately.
+- Checkpoint evaluation supports multiple independent map seeds and reports per-seed metrics plus mean and standard deviation.
+- GridWorld supports configurable Manhattan-distance progress shaping. The current starter experiments enable it with scale 0.5; set the scale to 0.0 to recover the original reward function.
+- PPO uses a Huber critic loss to reduce sensitivity to large early value-target errors.
 
 These changes improve training control and observability; they do not guarantee that an agent has converged. Compare multiple seeds and inspect held-out evaluation results before claiming success.
