@@ -10,7 +10,7 @@ class GridWorldEnv(gym.Env):
     def __init__(self,grid_size=10,obstacle_density=0.18,max_steps=200,
                  random_map=True,ensure_path=True,randomize_endpoints=False,
                  step_reward=-1.0,goal_reward=100.0,collision_reward=-10.0,
-                 timeout_reward=-20.0,render_mode=None):
+                 timeout_reward=-20.0,distance_reward_scale=0.0,render_mode=None):
         super().__init__()
         if grid_size<4: raise ValueError("grid_size must be >= 4")
         if not 0<=obstacle_density<0.6: raise ValueError("obstacle_density must be in [0, 0.6)")
@@ -18,7 +18,7 @@ class GridWorldEnv(gym.Env):
         self.max_steps=int(max_steps); self.random_map=bool(random_map)
         self.ensure_path=bool(ensure_path); self.randomize_endpoints=bool(randomize_endpoints)
         self.step_reward=float(step_reward); self.goal_reward=float(goal_reward)
-        self.collision_reward=float(collision_reward); self.timeout_reward=float(timeout_reward)
+        self.collision_reward=float(collision_reward); self.timeout_reward=float(timeout_reward); self.distance_reward_scale=float(distance_reward_scale)
         self.render_mode=render_mode
         self.action_space=spaces.Discrete(4)
         self.observation_space=spaces.Box(0.0,1.0,shape=(4+self.grid_size**2,),dtype=np.float32)
@@ -54,6 +54,10 @@ class GridWorldEnv(gym.Env):
                 return obstacles,start,goal
         return set(),(0,0),(n-1,n-1)
 
+    @staticmethod
+    def _distance(a,b):
+        return abs(a[0]-b[0])+abs(a[1]-b[1])
+
     def _get_obs(self):
         n=self.grid_size; ax,ay=self.agent_pos; gx,gy=self.goal_pos
         grid=np.zeros((n,n),np.float32)
@@ -72,6 +76,7 @@ class GridWorldEnv(gym.Env):
             if p in self.obstacles: raise ValueError("Start and goal cannot be obstacles")
         if self.agent_pos==self.goal_pos: raise ValueError("Start and goal must differ")
         self.steps=0
+        self._previous_distance=self._distance(self.agent_pos,self.goal_pos)
         return self._get_obs(),{"agent_pos":self.agent_pos,"goal_pos":self.goal_pos}
 
     def step(self,action):
@@ -82,6 +87,12 @@ class GridWorldEnv(gym.Env):
         reward=self.step_reward
         if collision: reward+=self.collision_reward
         else: self.agent_pos=nxt
+        distance=self._distance(self.agent_pos,self.goal_pos)
+        # Potential-based shaping: reward progress toward the goal while
+        # preserving the original task reward when the scale is zero.
+        if self.distance_reward_scale:
+            reward += self.distance_reward_scale * (self._previous_distance - distance)
+        self._previous_distance=distance
         terminated=self.agent_pos==self.goal_pos
         if terminated: reward+=self.goal_reward
         truncated=self.steps>=self.max_steps and not terminated
