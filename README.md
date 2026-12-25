@@ -190,3 +190,25 @@ python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_pha
 ```
 
 Compare all three checkpoints (baseline -10, Phase 6 -15, Phase 6.1 -12) on the same held-out seed groups. Prioritize sampled success rate, collision rate, and path length together; do not select a checkpoint on reward or collision rate alone. Keep the original `ppo_seed42_best.pt` unchanged until the matched-seed comparison supports a promotion.
+
+
+
+### Reproducible paired PPO evaluation (Phase 6.2)
+
+Phase 6.2 adds a separate evaluation-only workflow to compare PPO checkpoints without changing training rewards or model weights. Sampled actions now accept an optional dedicated PyTorch random-number generator. The paired comparison tool assigns the same map-seed groups and action-sampling seed streams to every checkpoint, then repeats the comparison with independent action-sampling replicates.
+
+Run from the repository root after training and keeping the baseline checkpoint intact:
+
+```bash
+python -m evaluation.compare_checkpoints \
+  --checkpoint baseline=outputs/checkpoints/ppo_seed42_best.pt \
+  --checkpoint phase6=outputs/checkpoints/ppo_phase6_collision_best.pt \
+  --checkpoint phase6_1=outputs/checkpoints/ppo_phase6_1_collision_best.pt \
+  --episodes 100 --map-seed-start 9000 --map-seed-count 5 \
+  --action-replicates 5 --action-seed-start 50000 \
+  --output outputs/evaluation/phase6_2_paired_comparison.json
+```
+
+The first checkpoint is the reference. The tool writes a JSON report and a row-level CSV containing one record per checkpoint, map-seed group, and action replicate. It reports 95% normal-approximation confidence intervals for checkpoint means and paired candidate-minus-reference differences. Positive paired differences indicate improvement for success rate and reward; negative differences indicate improvement for collision rate and path length. Treat intervals as screening estimates, and use more map seeds/replicates for stronger statistical conclusions.
+
+For strict pairing, checkpoints must share the same environment configuration. The tool currently compares PPO checkpoints only. The standard `evaluation.evaluate` workflow remains available and backward-compatible; its stochastic evaluation can also be given a fixed action seed through the updated evaluation API.
