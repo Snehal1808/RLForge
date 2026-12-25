@@ -13,7 +13,9 @@ from training.utils import get_device, make_env
 def _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic):
     env = make_env(env_cfg)
     action_counts = Counter()
+    collision_action_counts = Counter()
     entropies, max_probabilities = [], []
+    collision_probabilities = []
     episode_rows = []
     total_steps = total_collisions = total_successes = 0
     total_revisits = total_cycle_steps = 0
@@ -44,6 +46,9 @@ def _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic):
             max_probabilities.append(float(np.max(probabilities)))
             next_state, _, terminated, truncated, info = env.step(action)
             position_after = tuple(info["agent_pos"])
+            if info["collision"]:
+                collision_action_counts[action] += 1
+                collision_probabilities.append(float(probabilities[action]))
             collisions += int(info["collision"])
             steps += 1
             visited[position_after] = visited.get(position_after, 0) + 1
@@ -83,6 +88,9 @@ def _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic):
         "action_frequencies": {
             str(action): action_counts[action] / action_total for action in range(4)
         },
+        "collision_action_counts": {str(action): collision_action_counts[action] for action in range(4)},
+        "collision_action_frequencies": {str(action): collision_action_counts[action] / max(1, total_collisions) for action in range(4)},
+        "mean_selected_action_probability_on_collision": float(np.mean(collision_probabilities)) if collision_probabilities else 0.0,
         "collision_rate": total_collisions / max(1, total_steps),
         "mean_position_revisits_per_episode": total_revisits / max(1, episodes),
         "mean_two_position_cycle_steps_per_episode": total_cycle_steps / max(1, episodes),
@@ -108,6 +116,10 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
         "sampled_mean_policy_entropy": sampled["mean_policy_entropy"],
         "sampled_mean_max_action_probability": sampled["mean_max_action_probability"],
         "sampled_action_frequencies": sampled["action_frequencies"],
+        "greedy_collision_action_frequencies": greedy["collision_action_frequencies"],
+        "sampled_collision_action_counts": sampled["collision_action_counts"],
+        "sampled_collision_action_frequencies": sampled["collision_action_frequencies"],
+        "sampled_mean_selected_action_probability_on_collision": sampled["mean_selected_action_probability_on_collision"],
         "sampled_collision_rate": sampled["collision_rate"],
         "sampled_per_episode": sampled["per_episode"],
     }
