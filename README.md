@@ -65,6 +65,25 @@ python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_see
 streamlit run dashboard/app.py
 ```
 
+## Streamlit dashboard and deployment
+
+Run the dashboard locally from the repository root:
+
+```bash
+pip install -r requirements.txt
+streamlit run dashboard/app.py
+```
+
+To deploy on Streamlit Community Cloud, connect this repository, select the `main` branch, and set the app entry point to `dashboard/app.py`. The dashboard supports:
+
+- Uploading a trained `.pt` checkpoint when the deployed instance does not contain local training outputs.
+- Running a seeded GridWorld simulation with the selected checkpoint.
+- Running multi-seed evaluation from the interface and downloading the per-seed CSV and summary JSON.
+- Running PPO greedy-policy diagnostics and downloading the diagnostic JSON.
+- Inspecting local training CSVs, including deterministic and sampled PPO evaluation curves.
+
+**Compute note:** Streamlit Cloud is intended for interactive inference and lightweight evaluation, not long RL training jobs. The dashboard does not launch training jobs. Train models in Google Colab or locally, then upload the resulting checkpoint to the dashboard. Streamlit Cloud's filesystem is ephemeral, so download reports you want to retain. Uploaded checkpoints and reports are not a permanent model store.
+
 ## Google Colab
 
 Open [RLForge_Colab_Training.ipynb](notebooks/RLForge_Colab_Training.ipynb). The notebook clones or fast-forwards this repository's `main` branch into `/content/RLForge`, installs dependencies, runs compile and unit tests, trains DQN / Double DQN / PPO, evaluates best checkpoints, plots logs, and downloads a results ZIP.
