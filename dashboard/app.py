@@ -317,6 +317,15 @@ with tab_diag:
                        barmode="group", title="Action selection: greedy vs sampled"),
                 use_container_width=True,
             )
+            collision_actions = pd.DataFrame([
+                {"Action": ["Up", "Down", "Left", "Right"][int(action)], "Frequency": frequency}
+                for action, frequency in diagnostic.get("sampled_collision_action_frequencies", {}).items()
+            ])
+            st.plotly_chart(
+                px.bar(collision_actions, x="Action", y="Frequency",
+                       title="Sampled-policy action distribution on collision steps"),
+                use_container_width=True,
+            )
             p1, p2, p3 = st.columns(3)
             p1.metric("Greedy success", f"{diagnostic['greedy_success_rate']:.1%}")
             p2.metric("Sampled success", f"{diagnostic.get('sampled_success_rate', 0):.1%}")
