@@ -8,15 +8,21 @@ from buffers.rollout_buffer import RolloutBuffer
 from training.utils import load_config, seed_everything, make_env, get_device, save_checkpoint, restore_rng
 
 
-def _evaluate_policy(agent, env_cfg, algorithm, episodes, seed, deterministic=True):
+def _evaluate_policy(agent, env_cfg, algorithm, episodes, seed, deterministic=True, action_seed=None):
     env = make_env({**env_cfg, "random_map": True})
     rewards, lengths, successes, collision_counts = [], [], [], []
     for ep in range(episodes):
         state, _ = env.reset(seed=seed + ep)
         total, collisions, info = 0.0, 0, {}
+        action_generator = None
+        if algorithm == "ppo" and not deterministic and action_seed is not None:
+            action_generator = torch.Generator(device=agent.device)
+            action_generator.manual_seed(int(action_seed) + ep)
         for t in range(env.max_steps):
             if algorithm == "ppo":
-                action = agent.act(state, deterministic=deterministic)[0]
+                action = agent.act(
+                    state, deterministic=deterministic, generator=action_generator
+                )[0]
             else:
                 action = agent.act(state, explore=False)
             state, reward, terminated, truncated, info = env.step(action)
@@ -38,12 +44,15 @@ def _evaluate_policy(agent, env_cfg, algorithm, episodes, seed, deterministic=Tr
     }
 
 
-def evaluate_agent(agent, env_cfg, algorithm, device, episodes=20, seed=9000):
+def evaluate_agent(agent, env_cfg, algorithm, device, episodes=20, seed=9000, action_seed=None):
     """For PPO, report deterministic and sampled-policy performance separately."""
     deterministic = _evaluate_policy(agent, env_cfg, algorithm, episodes, seed, deterministic=True)
     if algorithm != "ppo":
         return deterministic
-    stochastic = _evaluate_policy(agent, env_cfg, algorithm, episodes, seed, deterministic=False)
+    stochastic = _evaluate_policy(
+        agent, env_cfg, algorithm, episodes, seed,
+        deterministic=False, action_seed=action_seed,
+    )
     return {
         **deterministic,
         "stochastic_eval_reward": stochastic["eval_reward"],
