@@ -1,0 +1,31 @@
+algorithm: ppo
+seed: 42
+episodes: 3000
+eval_interval: 100
+eval_episodes: 100
+device: auto
+run_name: ppo_phase6_1_collision
+environment:
+  grid_size: 10
+  obstacle_density: 0.18
+  max_steps: 200
+  random_map: true
+  ensure_path: true
+  step_reward: -1.0
+  distance_reward_scale: 0.5
+  goal_reward: 100.0
+  collision_reward: -12.0
+  timeout_reward: -20.0
+agent:
+  learning_rate: 0.0003
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  entropy_coef: 0.01
+  value_coef: 0.5
+  update_epochs: 4
+  minibatch_size: 256
+  rollout_steps: 1024
+  hidden_dim: 128
+  gradient_clip: 0.5
+  target_kl: 0.03
