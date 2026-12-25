@@ -95,3 +95,39 @@ def test_ppo_diagnostics_compare_greedy_and_sampled_policies():
     assert abs(sum(report["action_frequencies"].values()) - 1.0) < 1e-9
     assert abs(sum(report["sampled_action_frequencies"].values()) - 1.0) < 1e-9
     assert len(report["sampled_per_episode"]) == 2
+
+
+
+def test_ppo_action_generator_reproduces_sampled_actions():
+    import torch
+    from agents.ppo import PPOAgent
+
+    cfg = {"learning_rate": 1e-3, "hidden_dim": 16, "minibatch_size": 4,
+           "update_epochs": 1, "clip_coef": 0.2, "value_coef": 0.5,
+           "entropy_coef": 0.01}
+    agent = PPOAgent(8, 4, cfg, torch.device("cpu"))
+    state = [0.0] * 8
+    first = torch.Generator(device="cpu").manual_seed(1234)
+    second = torch.Generator(device="cpu").manual_seed(1234)
+    actions_a = [agent.act(state, generator=first)[0] for _ in range(20)]
+    actions_b = [agent.act(state, generator=second)[0] for _ in range(20)]
+    assert actions_a == actions_b
+
+
+def test_ppo_action_generator_streams_are_independent():
+    import torch
+    from agents.ppo import PPOAgent
+
+    cfg = {"learning_rate": 1e-3, "hidden_dim": 16, "minibatch_size": 4,
+           "update_epochs": 1, "clip_coef": 0.2, "value_coef": 0.5,
+           "entropy_coef": 0.01}
+    agent = PPOAgent(8, 4, cfg, torch.device("cpu"))
+    state = [0.0] * 8
+    first = torch.Generator(device="cpu").manual_seed(1234)
+    repeated = torch.Generator(device="cpu").manual_seed(1234)
+    different = torch.Generator(device="cpu").manual_seed(4321)
+    actions_a = [agent.act(state, generator=first)[0] for _ in range(30)]
+    actions_b = [agent.act(state, generator=repeated)[0] for _ in range(30)]
+    actions_c = [agent.act(state, generator=different)[0] for _ in range(30)]
+    assert actions_a == actions_b
+    assert actions_a != actions_c
