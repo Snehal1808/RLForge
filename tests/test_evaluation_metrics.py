@@ -52,3 +52,46 @@ def test_disabled_curriculum_leaves_environment_unchanged():
     env = DummyEnv()
     assert apply_training_curriculum(env, {"curriculum": {"enabled": False}}, 0) is None
     assert env.obstacle_density == 0.18
+
+
+from evaluation.policy_diagnostics import diagnose_ppo_policy
+import torch
+
+
+class FixedLogitModel(torch.nn.Module):
+    def forward(self, states):
+        logits = torch.tensor([[2.0, 1.0, 0.5, 0.0]], device=states.device).repeat(states.shape[0], 1)
+        values = torch.zeros((states.shape[0], 1), device=states.device)
+        return logits, values
+
+
+class FixedPolicyAgent:
+    device = torch.device("cpu")
+    model = FixedLogitModel()
+
+
+def test_ppo_diagnostics_compare_greedy_and_sampled_policies():
+    report = diagnose_ppo_policy(
+        FixedPolicyAgent(),
+        {
+            "grid_size": 4,
+            "obstacle_density": 0.0,
+            "max_steps": 5,
+            "random_map": True,
+            "ensure_path": True,
+            "step_reward": -1.0,
+            "goal_reward": 10.0,
+            "collision_reward": -2.0,
+            "timeout_reward": -5.0,
+        },
+        episodes=2,
+        seed=123,
+    )
+    assert report["episodes"] == 2
+    assert "greedy_success_rate" in report
+    assert "sampled_success_rate" in report
+    assert set(report["action_frequencies"]) == {"0", "1", "2", "3"}
+    assert set(report["sampled_action_frequencies"]) == {"0", "1", "2", "3"}
+    assert abs(sum(report["action_frequencies"].values()) - 1.0) < 1e-9
+    assert abs(sum(report["sampled_action_frequencies"].values()) - 1.0) < 1e-9
+    assert len(report["sampled_per_episode"]) == 2
