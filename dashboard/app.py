@@ -124,7 +124,9 @@ with tab_sim:
         density = sim_b.slider("Obstacle density", 0.0, 0.4, float(base_env.get("obstacle_density", 0.18)), 0.02)
         max_steps = sim_c.slider("Maximum steps", 20, 500, int(base_env.get("max_steps", 200)), 10)
         map_seed = st.number_input("Map seed", min_value=0, value=123, step=1)
-        deterministic = st.checkbox("Use deterministic actions (PPO argmax)", value=True)
+        deterministic = st.checkbox("Use deterministic actions (PPO argmax)", value=False, help="Disabled by default because the current PPO checkpoint performs substantially better with sampled actions.")
+        if checkpoint["algorithm"] == "ppo":
+            st.caption("Recommended: stochastic sampling. Enable argmax only when explicitly testing greedy-policy behavior.")
         if grid_size != int(base_env["grid_size"]):
             st.warning(f"This checkpoint expects {base_env['grid_size']}×{base_env['grid_size']} observations. Keep the checkpoint grid size.")
         elif st.button("Run episode", type="primary", key="run_simulation"):
@@ -234,6 +236,21 @@ with tab_eval:
                 st.exception(exc)
         report = st.session_state.get("rlforge_eval_report")
         if report:
+            st.markdown("#### Policy reliability")
+            if report["algorithm"] == "ppo" and "stochastic_success_rate" in report["summary"]:
+                sampled_success = report["summary"]["stochastic_success_rate"]
+                sampled_collision = report["summary"]["stochastic_collision_rate"]
+                if sampled_success["mean"] >= 0.80 and sampled_success["std"] <= 0.05:
+                    st.success("Promising sampled-policy reliability across the evaluated seeds.")
+                elif sampled_success["mean"] >= 0.60:
+                    st.warning("Moderate sampled-policy reliability. More evaluation or training may be needed.")
+                else:
+                    st.error("Low sampled-policy reliability. Do not treat this checkpoint as deployment-ready.")
+                compare_cols = st.columns(3)
+                compare_cols[0].metric("Greedy success", f"{report['summary']['success_rate']['mean']:.1%}")
+                compare_cols[1].metric("Sampled success", f"{sampled_success['mean']:.1%}", f"± {sampled_success['std']:.1%}")
+                compare_cols[2].metric("Sampled collision rate", f"{sampled_collision['mean']:.1%}")
+                st.caption("Reliability labels are screening heuristics, not formal guarantees. PPO is evaluated in both argmax and sampled modes on the same seed set.")
             st.markdown("#### Mean performance across seeds")
             metric_cols = st.columns(min(4, len(report["summary"])))
             for index, (name, values) in enumerate(report["summary"].items()):
@@ -287,7 +304,23 @@ with tab_diag:
                 {"Action": ["Up", "Down", "Left", "Right"][int(action)], "Frequency": frequency}
                 for action, frequency in diagnostic["action_frequencies"].items()
             ])
-            st.plotly_chart(px.bar(actions, x="Action", y="Frequency", title="Greedy action frequencies"), use_container_width=True)
+            sampled_actions = pd.DataFrame([
+                {"Action": ["Up", "Down", "Left", "Right"][int(action)], "Frequency": frequency}
+                for action, frequency in diagnostic.get("sampled_action_frequencies", {}).items()
+            ])
+            action_comparison = pd.concat([
+                actions.assign(Policy="Greedy argmax"),
+                sampled_actions.assign(Policy="Sampled"),
+            ], ignore_index=True)
+            st.plotly_chart(
+                px.bar(action_comparison, x="Action", y="Frequency", color="Policy",
+                       barmode="group", title="Action selection: greedy vs sampled"),
+                use_container_width=True,
+            )
+            p1, p2, p3 = st.columns(3)
+            p1.metric("Greedy success", f"{diagnostic['greedy_success_rate']:.1%}")
+            p2.metric("Sampled success", f"{diagnostic.get('sampled_success_rate', 0):.1%}")
+            p3.metric("Sampled collision rate", f"{diagnostic.get('sampled_collision_rate', 0):.1%}")
             q5, q6 = st.columns(2)
             q5.metric("Mean position revisits / episode", f"{diagnostic['mean_position_revisits_per_episode']:.1f}")
             q6.metric("Two-position cycle steps / episode", f"{diagnostic['mean_two_position_cycle_steps_per_episode']:.1f}")
