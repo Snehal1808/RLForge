@@ -16,6 +16,17 @@ environment:
   goal_reward: 100.0
   collision_reward: -10.0
   timeout_reward: -20.0
+curriculum:
+  enabled: true
+  # Train on progressively harder randomized maps. Evaluation always uses
+  # environment.obstacle_density (0.18), not these training phases.
+  phases:
+    - until_episode: 1000
+      obstacle_density: 0.0
+    - until_episode: 2000
+      obstacle_density: 0.08
+    - until_episode: 3000
+      obstacle_density: 0.18
 agent:
   learning_rate: 0.0005
   gamma: 0.99
