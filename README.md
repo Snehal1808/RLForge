@@ -173,3 +173,20 @@ python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_pha
 Compare the baseline and experiment on identical held-out seeds. The PPO diagnostics now also report which actions precede collisions and visualize the sampled policy's action distribution on collision steps. Do not infer that an action is intrinsically bad from aggregate counts: interpret it alongside the map state and policy probabilities.
 
 Keep `ppo_seed42_best.pt` as the baseline. The Phase 6 run writes to a separate checkpoint/log name and does not overwrite it. This is a single-variable experiment, not a claim that a stronger collision penalty will necessarily improve navigation.
+
+
+### PPO collision-penalty follow-up (Phase 6.1)
+
+The Phase 6 evaluation showed a trade-off: a -15 collision penalty reduced sampled collision rate but also reduced sampled success and increased average path length versus the -10 baseline. Phase 6.1 tests an intermediate collision penalty of **-12**.
+
+The new configuration, `configs/ppo_phase6_1_collision.yaml`, retains the Phase 6 seed, episode budget, evaluation schedule, PPO hyperparameters, and all other environment settings. Only the collision penalty differs. It writes to the separate run name `ppo_phase6_1_collision`, so it does not overwrite either the baseline or Phase 6 artifacts.
+
+Run and evaluate:
+
+```bash
+python -m training.train --algorithm ppo --config configs/ppo_phase6_1_collision.yaml
+python -m evaluation.evaluate --checkpoint outputs/checkpoints/ppo_phase6_1_collision_best.pt --episodes 100 --seed-count 5 --seed-start 9000
+python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_phase6_1_collision_best.pt --episodes 50 --seed 19000 --output outputs/evaluation/ppo_phase6_1_collision_diagnostics.json
+```
+
+Compare all three checkpoints (baseline -10, Phase 6 -15, Phase 6.1 -12) on the same held-out seed groups. Prioritize sampled success rate, collision rate, and path length together; do not select a checkpoint on reward or collision rate alone. Keep the original `ppo_seed42_best.pt` unchanged until the matched-seed comparison supports a promotion.
