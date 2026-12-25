@@ -8,6 +8,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 import torch
 
@@ -20,8 +21,27 @@ from evaluation.reporting import save_evaluation_report
 from training.train import evaluate_agent
 
 st.set_page_config(page_title="RLForge", page_icon="🧭", layout="wide")
-st.title("🧭 RLForge")
-st.caption("Deep Reinforcement Learning for Autonomous Navigation")
+st.markdown("""
+<style>
+.block-container {padding-top: 2rem; padding-bottom: 3rem; max-width: 1440px;}
+[data-testid="stMetric"] {background: rgba(128,128,128,.08); border: 1px solid rgba(128,128,128,.18); padding: 14px 16px; border-radius: 14px;}
+[data-testid="stMetricLabel"] p {font-size: .82rem;}
+div[data-testid="stTabs"] button {font-weight: 600;}
+.rlforge-hero {padding: 1.6rem 1.8rem; border: 1px solid rgba(128,128,128,.22); border-radius: 18px; background: linear-gradient(120deg, rgba(45,95,150,.20), rgba(40,150,120,.08)); margin-bottom: 1.2rem;}
+.rlforge-kicker {font-size: .75rem; letter-spacing: .13em; font-weight: 700; opacity: .72; text-transform: uppercase;}
+.rlforge-title {font-size: 2.15rem; font-weight: 800; line-height: 1.15; margin: .35rem 0;}
+.rlforge-subtitle {font-size: 1rem; opacity: .82; max-width: 850px;}
+.rlforge-card {padding: 1rem 1.05rem; border: 1px solid rgba(128,128,128,.2); border-radius: 14px; height: 100%; background: rgba(128,128,128,.045);}
+.rlforge-card h4 {margin: .2rem 0 .45rem 0;}
+.rlforge-muted {font-size: .88rem; opacity: .72;}
+.rlforge-step {padding: .8rem; border: 1px solid rgba(128,128,128,.18); border-radius: 12px; text-align: center; background: rgba(128,128,128,.05);}
+</style>
+<div class="rlforge-hero">
+  <div class="rlforge-kicker">Deep reinforcement learning · Research dashboard</div>
+  <div class="rlforge-title">🧭 RLForge</div>
+  <div class="rlforge-subtitle">Explore autonomous navigation through DQN, Double DQN and PPO. Simulate trained agents, inspect policy behavior and compare experiments with reproducible evaluation tools.</div>
+</div>
+""", unsafe_allow_html=True)
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKPOINT_DIR = ROOT / "outputs" / "checkpoints"
@@ -91,25 +111,61 @@ tab_overview, tab_sim, tab_eval, tab_diag, tab_logs = st.tabs(
 )
 
 with tab_overview:
-    st.subheader("Research platform")
-    st.markdown(
-        "Train and compare **DQN**, **Double DQN**, and **PPO** agents in configurable "
-        "Gymnasium grid-world navigation tasks."
-    )
-    a, b, c = st.columns(3)
-    a.metric("Algorithms", "3")
-    b.metric("Local checkpoints", len(local_checkpoints))
     local_logs = sorted(LOG_DIR.glob("*.csv")) if LOG_DIR.exists() else []
+    st.markdown("### Platform at a glance")
+    a, b, c, d = st.columns(4)
+    a.metric("Algorithms", "03", "DQN · DDQN · PPO")
+    b.metric("Local checkpoints", len(local_checkpoints))
     c.metric("Experiment logs", len(local_logs))
+    d.metric("Research phases", "6.2", "Latest completed phase")
+    st.markdown("### Algorithm suite")
+    algo_cols = st.columns(3)
+    algorithm_cards = [
+        ("🧠", "DQN", "Value-based learning with experience replay and target networks."),
+        ("⚖️", "Double DQN", "Decoupled action selection and value estimation to reduce overestimation."),
+        ("🎯", "PPO", "Actor–critic learning with clipped policy updates and sampled-policy diagnostics."),
+    ]
+    for column, (symbol, name, description) in zip(algo_cols, algorithm_cards):
+        column.markdown(
+            f'<div class="rlforge-card"><div style="font-size:1.6rem">{symbol}</div>'
+            f'<h4>{name}</h4><div class="rlforge-muted">{description}</div></div>',
+            unsafe_allow_html=True,
+        )
+    st.markdown("### Research workflow")
+    workflow = st.columns(4)
+    for column, (number, title, detail) in zip(
+        workflow,
+        [("01", "Load", "Upload a trained .pt checkpoint"),
+         ("02", "Simulate", "Observe navigation in GridWorld"),
+         ("03", "Evaluate", "Benchmark across map seeds"),
+         ("04", "Analyze", "Inspect policy and training behavior")],
+    ):
+        column.markdown(
+            f'<div class="rlforge-step"><div class="rlforge-kicker">{number}</div>'
+            f'<b>{title}</b><div class="rlforge-muted">{detail}</div></div>',
+            unsafe_allow_html=True,
+        )
+    st.markdown("### Current checkpoint")
     if checkpoint:
-        st.success(f"Loaded: {checkpoint_label(checkpoint)}")
-        st.caption(f"Checkpoint seed: {checkpoint.get('config', {}).get('seed', 'unknown')}")
+        left, right = st.columns([3, 1])
+        left.success(f"Loaded: {checkpoint_label(checkpoint)}")
+        left.caption(
+            f"Algorithm: {checkpoint.get('algorithm', 'unknown').upper()} · "
+            f"Training seed: {checkpoint.get('config', {}).get('seed', 'unknown')}"
+        )
+        right.metric("Checkpoint status", "Ready")
     else:
-        st.info("Select a saved checkpoint or upload a .pt file in the sidebar to unlock simulation and evaluation.")
-    st.warning(
-        "Streamlit Cloud has limited CPU, memory, execution time, and ephemeral storage. "
-        "Use Colab or a local machine for long training runs; use this dashboard to inspect "
-        "checkpoints and run controlled evaluations."
+        st.info("Load a checkpoint from the sidebar to enable simulation, evaluation and PPO diagnostics.")
+    with st.expander("Research highlights · PPO collision-penalty study"):
+        st.markdown(
+            "- **Phase 6 (-15):** lowered collision rate, with longer paths and slightly lower success.\\n"
+            "- **Phase 6.1 (-12):** shorter paths, with a higher collision rate.\\n"
+            "- **Phase 6.2:** introduced paired evaluation with matched map and action-sampling seeds.\\n\\n"
+            "**Current reference checkpoint:** ppo_seed42_best.pt. The experimental penalties remain available for comparison."
+        )
+    st.caption(
+        "Training is performed in Google Colab or locally. This dashboard is designed for checkpoint "
+        "inference, simulation and lightweight evaluation; Streamlit Cloud storage is ephemeral."
     )
 
 with tab_sim:
@@ -143,6 +199,7 @@ with tab_sim:
             )
             state, _ = env.reset(seed=int(map_seed))
             frames, total_reward, collisions, info = [], 0.0, 0, {}
+            path_positions = [tuple(env.agent_pos)]
             for _ in range(int(max_steps)):
                 if checkpoint["algorithm"] == "ppo":
                     action = agent.act(state, deterministic=deterministic)[0]
@@ -152,25 +209,45 @@ with tab_sim:
                 total_reward += reward
                 collisions += int(info["collision"])
                 frames.append(env.render())
+                path_positions.append(tuple(env.agent_pos))
                 if terminated or truncated:
                     break
             env.close()
-            # Render a single contact sheet instead of passing a list of NumPy
-            # frames to st.image (which is inconsistent across Streamlit versions).
-            sample_count = min(len(frames), 12)
-            sample_indices = np.linspace(0, len(frames) - 1, sample_count, dtype=int)
-            sampled_frames = [frames[index] for index in sample_indices]
-            columns = 4
-            rows = (len(sampled_frames) + columns - 1) // columns
-            frame_h, frame_w, channels = sampled_frames[0].shape
-            trajectory = np.full(
-                (rows * frame_h, columns * frame_w, channels), 245, dtype=np.uint8
+            # Annotated grid view: obstacles, visited path, start, goal and final agent position.
+            n = int(grid_size)
+            grid_values = np.zeros((n, n), dtype=int)
+            for ox, oy in env.obstacles:
+                grid_values[oy, ox] = 1
+            for px_, py_ in path_positions:
+                if grid_values[py_, px_] == 0:
+                    grid_values[py_, px_] = 2
+            sx, sy = path_positions[0]
+            gx, gy = env.goal_pos
+            ax, ay = env.agent_pos
+            grid_values[sy, sx] = 3
+            grid_values[gy, gx] = 4
+            grid_values[ay, ax] = 5
+            palette = [
+                [0.0, "#F4F7FB"], [0.19, "#F4F7FB"],
+                [0.2, "#303846"], [0.39, "#303846"],
+                [0.4, "#8CB7E8"], [0.59, "#8CB7E8"],
+                [0.6, "#D8B4FE"], [0.79, "#D8B4FE"],
+                [0.8, "#65C995"], [0.99, "#65C995"],
+                [1.0, "#2563EB"],
+            ]
+            fig = go.Figure(go.Heatmap(
+                z=grid_values, x=list(range(n)), y=list(range(n)),
+                zmin=0, zmax=5, colorscale=palette, showscale=False,
+                xgap=2, ygap=2, hovertemplate="Column %{x}, row %{y}<extra></extra>",
+            ))
+            fig.update_layout(
+                title="Navigation map · visited trajectory",
+                height=520, margin=dict(l=10, r=10, t=55, b=10),
+                xaxis=dict(title="Column", dtick=1, side="top"),
+                yaxis=dict(title="Row", dtick=1, autorange="reversed"),
             )
-            for index, frame in enumerate(sampled_frames):
-                row, column = divmod(index, columns)
-                y0, x0 = row * frame_h, column * frame_w
-                trajectory[y0:y0 + frame_h, x0:x0 + frame_w] = frame
-            st.image(trajectory, caption="Agent trajectory (sampled frames)", width=420)
+            st.plotly_chart(fig, use_container_width=True)
+            st.caption("Legend: blue = agent · green = goal · purple = start · light blue = visited path · dark = obstacle.")
             x, y, z = st.columns(3)
             x.metric("Reward", f"{total_reward:.1f}")
             y.metric("Steps", len(frames))
@@ -259,7 +336,21 @@ with tab_eval:
                     f"{values['mean']:.3f}",
                     f"± {values['std']:.3f}",
                 )
-            st.dataframe(pd.DataFrame(report["per_seed"]), use_container_width=True)
+            per_seed_frame = pd.DataFrame(report["per_seed"])
+            st.markdown("#### Performance by map seed")
+            chart_metrics = [name for name in ["stochastic_success_rate", "success_rate", "stochastic_collision_rate", "collision_rate"] if name in per_seed_frame.columns]
+            if chart_metrics:
+                chart_metric = st.selectbox(
+                    "Metric to inspect",
+                    chart_metrics,
+                    format_func=lambda value: value.replace("_", " ").replace("stochastic ", "sampled ").title(),
+                    key="eval_metric_chart",
+                )
+                st.plotly_chart(
+                    px.bar(per_seed_frame, x="seed", y=chart_metric, title=chart_metric.replace("_", " ").title()),
+                    use_container_width=True,
+                )
+            st.dataframe(per_seed_frame, use_container_width=True)
             d1, d2 = st.columns(2)
             d1.download_button("Download JSON report", st.session_state["rlforge_eval_json"], "rlforge_multiseed_report.json", "application/json")
             d2.download_button("Download per-seed CSV", st.session_state["rlforge_eval_csv"], "rlforge_multiseed_report.csv", "text/csv")
@@ -312,9 +403,10 @@ with tab_diag:
                 actions.assign(Policy="Greedy argmax"),
                 sampled_actions.assign(Policy="Sampled"),
             ], ignore_index=True)
+            st.markdown("#### Action-selection behavior")
             st.plotly_chart(
                 px.bar(action_comparison, x="Action", y="Frequency", color="Policy",
-                       barmode="group", title="Action selection: greedy vs sampled"),
+                       barmode="group", title="Action selection · greedy vs sampled"),
                 use_container_width=True,
             )
             collision_action_data = [
@@ -364,16 +456,17 @@ with tab_logs:
             frame = pd.read_csv(uploaded_log)
         else:
             frame = pd.read_csv(selected_log)
+        st.markdown("#### Training curves")
         if "episode" in frame and "reward" in frame:
-            st.plotly_chart(px.line(frame, x="episode", y="reward", title="Episode reward"), use_container_width=True)
+            st.plotly_chart(px.line(frame, x="episode", y="reward", title="Episode reward", template="plotly_dark"), use_container_width=True)
         if "episode" in frame and "success_rate" in frame:
             eval_frame = frame.dropna(subset=["success_rate"])
             if not eval_frame.empty:
-                st.plotly_chart(px.line(eval_frame, x="episode", y="success_rate", title="Deterministic evaluation success rate"), use_container_width=True)
+                st.plotly_chart(px.line(eval_frame, x="episode", y="success_rate", title="Greedy / deterministic evaluation success", template="plotly_dark"), use_container_width=True)
         if "episode" in frame and "stochastic_success_rate" in frame:
             eval_frame = frame.dropna(subset=["stochastic_success_rate"])
             if not eval_frame.empty:
-                st.plotly_chart(px.line(eval_frame, x="episode", y="stochastic_success_rate", title="PPO sampled-policy success rate"), use_container_width=True)
+                st.plotly_chart(px.line(eval_frame, x="episode", y="stochastic_success_rate", title="PPO sampled-policy success", template="plotly_dark"), use_container_width=True)
         st.dataframe(frame.tail(50), use_container_width=True)
     else:
         st.info("No training CSV logs found in outputs/logs/. Upload or commit experiment outputs to inspect them here.")
