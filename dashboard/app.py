@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -152,7 +153,22 @@ with tab_sim:
                 if terminated or truncated:
                     break
             env.close()
-            st.image(frames, caption="Agent trajectory", width=420)
+            # Render a single contact sheet instead of passing a list of NumPy
+            # frames to st.image (which is inconsistent across Streamlit versions).
+            sample_count = min(len(frames), 12)
+            sample_indices = np.linspace(0, len(frames) - 1, sample_count, dtype=int)
+            sampled_frames = [frames[index] for index in sample_indices]
+            columns = 4
+            rows = (len(sampled_frames) + columns - 1) // columns
+            frame_h, frame_w, channels = sampled_frames[0].shape
+            trajectory = np.full(
+                (rows * frame_h, columns * frame_w, channels), 245, dtype=np.uint8
+            )
+            for index, frame in enumerate(sampled_frames):
+                row, column = divmod(index, columns)
+                y0, x0 = row * frame_h, column * frame_w
+                trajectory[y0:y0 + frame_h, x0:x0 + frame_w] = frame
+            st.image(trajectory, caption="Agent trajectory (sampled frames)", width=420)
             x, y, z = st.columns(3)
             x.metric("Reward", f"{total_reward:.1f}")
             y.metric("Steps", len(frames))
