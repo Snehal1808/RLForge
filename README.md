@@ -144,3 +144,15 @@ The current training configurations include several safeguards for more informat
 - PPO uses a Huber critic loss to reduce sensitivity to large early value-target errors.
 
 These changes improve training control and observability; they do not guarantee that an agent has converged. Compare multiple seeds and inspect held-out evaluation results before claiming success.
+
+### PPO policy reliability (Phase 5)
+
+The Streamlit simulator defaults to **sampled PPO actions**, which match the policy used during PPO training. Enable greedy argmax only when deliberately investigating deterministic behavior.
+
+The PPO diagnostics tab now evaluates both sampled and greedy policies on the same episode seeds and compares:
+- Success and collision rates.
+- Action frequencies for all four actions.
+- Policy entropy and maximum action probability.
+- Greedy-policy position revisits and two-position cycles.
+
+Multi-seed PPO evaluation reports deterministic and sampled metrics side by side. The dashboard adds a screening-level reliability label based on sampled success rate and between-seed variation; this is a heuristic, not a deployment guarantee. Keep the checkpoint and downloaded JSON/CSV reports together when comparing future experiments.
