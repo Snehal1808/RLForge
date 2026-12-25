@@ -8,7 +8,7 @@ RLForge is an engineering-focused research platform for training and evaluating 
 - DQN and Double DQN with experience replay, target networks, epsilon-greedy exploration, and correct time-limit bootstrapping.
 - PPO with actor-critic networks, fixed-horizon rollout collection, generalized advantage estimation, and clipped policy updates. PPO evaluation reports both greedy (argmax) and sampled-policy results so stochastic training performance is not confused with deterministic inference.
 - Checkpointing with model/optimizer state, training progress, Python/NumPy/PyTorch RNG state, and DQN replay/exploration state.
-- Evaluation metrics: success rate, reward, average episode/path length, and collision rate. PPO additionally logs sampled-policy metrics alongside deterministic metrics. Best-checkpoint selection prioritizes success rate and uses evaluation reward as a tie-breaker (sampled-policy metrics for PPO).
+- Evaluation metrics: success rate, reward, average episode/path length, and collision rate. PPO additionally logs sampled-policy metrics alongside deterministic metrics. Multi-seed evaluation writes a per-seed CSV and a summary JSON under `outputs/evaluation/`.
 - Colab notebook that clones the current GitHub main branch, installs dependencies, runs tests, trains all algorithms, evaluates checkpoints, and packages results.
 - Streamlit dashboard for saved experiment logs and trained-agent simulation.
 
@@ -57,6 +57,9 @@ python -m training.train --algorithm ppo --config configs/ppo.yaml
 
 # Evaluate a trained checkpoint
 python -m evaluation.evaluate --checkpoint outputs/checkpoints/dqn_seed42_best.pt --episodes 200 --seed-count 5
+
+# Diagnose PPO greedy-policy behavior
+python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_seed42_best.pt --episodes 50 --output outputs/evaluation/ppo_greedy_diagnostics.json
 
 # Launch dashboard
 streamlit run dashboard/app.py
@@ -115,7 +118,9 @@ The current training configurations include several safeguards for more informat
 - PPO uses an optional approximate-KL limit (`target_kl`) to stop an update epoch early when policy movement becomes too large.
 - PPO training CSVs include policy loss, value loss, entropy, approximate KL, clip fraction, and whether the KL guard stopped an update.
 - Evaluation uses 100 episodes per checkpoint in the starter YAML files. PPO reports deterministic and sampled-policy results separately.
-- Checkpoint evaluation supports multiple independent map seeds and reports per-seed metrics plus mean and standard deviation.
+- Checkpoint evaluation supports multiple independent map seeds and persists per-seed metrics to CSV plus mean/std summaries to JSON (`outputs/evaluation/<checkpoint>_multiseed.*`).
+- PPO greedy-policy diagnostics report action frequencies, action entropy, maximum action probability, collision rate, revisited positions, and short two-position oscillations.
+- DQN and Double DQN use an optional staged obstacle-density curriculum (0.00 → 0.08 → 0.18 over the 3,000-episode starter run). Validation remains at the configured 0.18 density.
 - GridWorld supports configurable Manhattan-distance progress shaping. The current starter experiments enable it with scale 0.5; set the scale to 0.0 to recover the original reward function.
 - PPO uses a Huber critic loss to reduce sensitivity to large early value-target errors.
 
