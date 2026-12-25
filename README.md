@@ -211,4 +211,25 @@ python -m evaluation.compare_checkpoints \
 
 The first checkpoint is the reference. The tool writes a JSON report and a row-level CSV containing one record per checkpoint, map-seed group, and action replicate. It reports 95% normal-approximation confidence intervals for checkpoint means and paired candidate-minus-reference differences. Positive paired differences indicate improvement for success rate and reward; negative differences indicate improvement for collision rate and path length. Treat intervals as screening estimates, and use more map seeds/replicates for stronger statistical conclusions.
 
-For strict pairing, checkpoints must share the same environment configuration. The tool currently compares PPO checkpoints only. The standard `evaluation.evaluate` workflow remains available and backward-compatible; its stochastic evaluation can also be given a fixed action seed through the updated evaluation API.
+For strict pairing, checkpoints must share the same map-generation settings and episode horizon (`grid_size`, `obstacle_density`, `max_steps`, `random_map`, `ensure_path`, and `randomize_endpoints`). Reward settings may differ, which permits controlled reward-only experiments. The tool currently compares PPO checkpoints only. The standard `evaluation.evaluate` workflow remains available and backward-compatible; its stochastic evaluation can also be given a fixed action seed through the updated evaluation API.
+
+#### Phase 6.2 paired evaluation results
+
+The completed reference comparison used 100 episodes per map-seed/action-replicate block, five map-seed groups (starting at 9000), and five action-sampling replicates (25 paired blocks per checkpoint; 2,500 episodes per checkpoint). Results below are sampled-policy means across those 25 blocks:
+
+| Checkpoint | Success rate | Collision rate | Average path length | Evaluation reward* |
+|---|---:|---:|---:|---:|
+| Baseline (-10) | 84.64% | 44.36% | 96.47 | -434.82 |
+| Phase 6 (-15) | 83.08% | 36.45% | 109.37 | -619.84 |
+| Phase 6.1 (-12) | 84.60% | 48.74% | 85.33 | -495.17 |
+
+Paired candidate-minus-baseline differences (95% normal-approximation intervals):
+
+| Candidate | Success-rate difference | Collision-rate difference | Path-length difference |
+|---|---:|---:|---:|
+| Phase 6 (-15) | -1.56 pp [-3.23, +0.11] | -7.91 pp [-8.56, -7.26] | +12.90 [+10.22, +15.58] |
+| Phase 6.1 (-12) | -0.04 pp [-1.32, +1.24] | +4.38 pp [+3.76, +5.00] | -11.14 [-13.42, -8.86] |
+
+The comparison confirms a trade-off rather than a universally superior reward setting: Phase 6 reduces collisions but lengthens paths; Phase 6.1 shortens paths but increases collisions. Success-rate differences from baseline are small and their paired intervals include zero. Keep `ppo_seed42_best.pt` as the official baseline; retain the two penalty variants as experimental checkpoints. Do not compare evaluation reward directly across these checkpoints as their reward functions differ.
+
+*Evaluation reward is included for within-configuration diagnostics, not as a fair cross-reward ranking metric. Confidence intervals are screening-level normal approximations over 25 paired blocks, not a substitute for broader held-out evaluation.
