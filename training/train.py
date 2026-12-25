@@ -53,6 +53,24 @@ def evaluate_agent(agent, env_cfg, algorithm, device, episodes=20, seed=9000):
     }
 
 
+def apply_training_curriculum(env, cfg, episode):
+    """Set training map difficulty for the next reset; evaluation config is untouched."""
+    curriculum = cfg.get("curriculum", {})
+    if not curriculum.get("enabled", False):
+        return None
+    phases = curriculum.get("phases", [])
+    for phase in phases:
+        if episode < int(phase["until_episode"]):
+            density = float(phase["obstacle_density"])
+            env.obstacle_density = density
+            return density
+    if phases:
+        density = float(phases[-1]["obstacle_density"])
+        env.obstacle_density = density
+        return density
+    return None
+
+
 def _checkpoint_score(metrics, algorithm):
     # Prefer success; use reward to distinguish checkpoints when success rates tie.
     if algorithm == "ppo":
@@ -112,6 +130,7 @@ def main():
         if mode == "w":
             writer.writeheader()
         episode = start_episode
+        apply_training_curriculum(env, cfg, episode)
         state, _ = env.reset(seed=seed + episode)
         ep_reward = 0.0
         ep_steps = ep_collisions = 0
@@ -188,6 +207,7 @@ def main():
                 ep_reward = 0.0
                 ep_steps = ep_collisions = 0
                 ep_losses = []
+                apply_training_curriculum(env, cfg, episode)
                 state, _ = env.reset(seed=seed + episode)
             if alg == "ppo" and len(rollout) >= rollout_steps:
                 data = rollout.tensors(device, acfg["gamma"], acfg["gae_lambda"])
