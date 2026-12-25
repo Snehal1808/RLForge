@@ -156,3 +156,20 @@ The PPO diagnostics tab now evaluates both sampled and greedy policies on the sa
 - Greedy-policy position revisits and two-position cycles.
 
 Multi-seed PPO evaluation reports deterministic and sampled metrics side by side. The dashboard adds a screening-level reliability label based on sampled success rate and between-seed variation; this is a heuristic, not a deployment guarantee. Keep the checkpoint and downloaded JSON/CSV reports together when comparing future experiments.
+
+
+### PPO optimization experiments (Phase 6)
+
+The baseline PPO configuration remains unchanged. A separate controlled experiment is provided at `configs/ppo_phase6_collision.yaml`; it changes only the collision penalty from -10 to -15 while retaining the same seed, training budget, optimizer settings, and other environment rewards.
+
+Run it independently:
+
+```bash
+python -m training.train --algorithm ppo --config configs/ppo_phase6_collision.yaml
+python -m evaluation.evaluate --checkpoint outputs/checkpoints/ppo_phase6_collision_best.pt --episodes 100 --seed-count 5 --seed-start 9000
+python -m evaluation.policy_diagnostics --checkpoint outputs/checkpoints/ppo_phase6_collision_best.pt --episodes 50 --seed 19000 --output outputs/evaluation/ppo_phase6_collision_diagnostics.json
+```
+
+Compare the baseline and experiment on identical held-out seeds. The PPO diagnostics now also report which actions precede collisions and visualize the sampled policy's action distribution on collision steps. Do not infer that an action is intrinsically bad from aggregate counts: interpret it alongside the map state and policy probabilities.
+
+Keep `ppo_seed42_best.pt` as the baseline. The Phase 6 run writes to a separate checkpoint/log name and does not overwrite it. This is a single-variable experiment, not a claim that a stronger collision penalty will necessarily improve navigation.
