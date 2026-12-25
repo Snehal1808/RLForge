@@ -10,8 +10,7 @@ from agents.ppo import PPOAgent
 from training.utils import get_device, make_env
 
 
-def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
-    """Inspect greedy PPO rollouts for action certainty and position cycles."""
+def _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic):
     env = make_env(env_cfg)
     action_counts = Counter()
     entropies, max_probabilities = [], []
@@ -25,6 +24,7 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
         recent_positions = []
         collisions = steps = revisits = cycle_steps = 0
         done = False
+        info = {}
         while not done:
             state_tensor = torch.as_tensor(
                 state, dtype=torch.float32, device=agent.device
@@ -33,9 +33,12 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
                 logits, _ = agent.model(state_tensor)
                 distribution = Categorical(logits=logits)
                 probabilities = distribution.probs.squeeze(0).cpu().numpy()
-                action = int(torch.argmax(logits, dim=-1).item())
+                action = (
+                    int(torch.argmax(logits, dim=-1).item())
+                    if deterministic
+                    else int(distribution.sample().item())
+                )
                 entropy = float(distribution.entropy().item())
-            position_before = tuple(env.agent_pos)
             action_counts[action] += 1
             entropies.append(entropy)
             max_probabilities.append(float(np.max(probabilities)))
@@ -48,10 +51,12 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
                 revisits += 1
             recent_positions.append(position_after)
             if len(recent_positions) >= 4:
-                if recent_positions[-1] == recent_positions[-3] and recent_positions[-2] == recent_positions[-4]:
+                if (recent_positions[-1] == recent_positions[-3]
+                        and recent_positions[-2] == recent_positions[-4]):
                     cycle_steps += 2
             state = next_state
             done = terminated or truncated
+
         success = int(info.get("success", False))
         total_steps += steps
         total_collisions += collisions
@@ -72,8 +77,7 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
     env.close()
     action_total = max(1, sum(action_counts.values()))
     return {
-        "episodes": episodes,
-        "greedy_success_rate": total_successes / max(1, episodes),
+        "success_rate": total_successes / max(1, episodes),
         "mean_policy_entropy": float(np.mean(entropies)) if entropies else 0.0,
         "mean_max_action_probability": float(np.mean(max_probabilities)) if max_probabilities else 0.0,
         "action_frequencies": {
@@ -86,8 +90,31 @@ def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
     }
 
 
+def diagnose_ppo_policy(agent, env_cfg, episodes=20, seed=19000):
+    """Compare greedy and sampled PPO behavior on identical episode seeds."""
+    greedy = _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic=True)
+    sampled = _run_policy_diagnostics(agent, env_cfg, episodes, seed, deterministic=False)
+    return {
+        "episodes": episodes,
+        "greedy_success_rate": greedy["success_rate"],
+        "mean_policy_entropy": greedy["mean_policy_entropy"],
+        "mean_max_action_probability": greedy["mean_max_action_probability"],
+        "action_frequencies": greedy["action_frequencies"],
+        "collision_rate": greedy["collision_rate"],
+        "mean_position_revisits_per_episode": greedy["mean_position_revisits_per_episode"],
+        "mean_two_position_cycle_steps_per_episode": greedy["mean_two_position_cycle_steps_per_episode"],
+        "per_episode": greedy["per_episode"],
+        "sampled_success_rate": sampled["success_rate"],
+        "sampled_mean_policy_entropy": sampled["mean_policy_entropy"],
+        "sampled_mean_max_action_probability": sampled["mean_max_action_probability"],
+        "sampled_action_frequencies": sampled["action_frequencies"],
+        "sampled_collision_rate": sampled["collision_rate"],
+        "sampled_per_episode": sampled["per_episode"],
+    }
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Diagnose greedy PPO policy behavior.")
+    parser = argparse.ArgumentParser(description="Compare greedy and sampled PPO policy behavior.")
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--episodes", type=int, default=20)
     parser.add_argument("--seed", type=int, default=19000)
@@ -108,7 +135,7 @@ def main():
     report = {
         "checkpoint": args.checkpoint,
         "algorithm": "ppo",
-        "policy_mode": "greedy_argmax",
+        "policy_comparison": "greedy_argmax_vs_sampled",
         **diagnose_ppo_policy(agent, env_cfg, args.episodes, args.seed),
     }
     rendered = json.dumps(report, indent=2)
