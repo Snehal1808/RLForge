@@ -17,13 +17,20 @@ class PPOAgent:
         self.last_update_stats = {}
 
     @torch.no_grad()
-    def act(self, state, deterministic=False):
+    def act(self, state, deterministic=False, generator=None):
+        """Select an action; an optional generator isolates evaluation RNG streams."""
         x = torch.as_tensor(
             state, dtype=torch.float32, device=self.device
         ).unsqueeze(0)
         logits, value = self.model(x)
         distribution = Categorical(logits=logits)
-        action = logits.argmax(-1) if deterministic else distribution.sample()
+        if deterministic:
+            action = logits.argmax(-1)
+        elif generator is None:
+            action = distribution.sample()
+        else:
+            probabilities = distribution.probs
+            action = torch.multinomial(probabilities, 1, generator=generator).squeeze(-1)
         return (
             int(action.item()),
             float(distribution.log_prob(action).item()),
