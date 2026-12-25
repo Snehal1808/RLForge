@@ -286,9 +286,17 @@ with tab_diag:
 with tab_logs:
     st.subheader("Training history")
     log_files = sorted(LOG_DIR.glob("*.csv")) if LOG_DIR.exists() else []
-    if log_files:
-        selected_log = st.selectbox("Select experiment log", [str(path) for path in log_files])
-        frame = pd.read_csv(selected_log)
+    uploaded_log = st.file_uploader("Or upload a training CSV", type=["csv"], key="training_log_upload")
+    log_options = [str(path) for path in log_files]
+    if uploaded_log is not None:
+        log_options.append(f"Uploaded: {uploaded_log.name}")
+    if log_options:
+        selected_log = st.selectbox("Select experiment log", log_options)
+        if selected_log.startswith("Uploaded:"):
+            uploaded_log.seek(0)
+            frame = pd.read_csv(uploaded_log)
+        else:
+            frame = pd.read_csv(selected_log)
         if "episode" in frame and "reward" in frame:
             st.plotly_chart(px.line(frame, x="episode", y="reward", title="Episode reward"), use_container_width=True)
         if "episode" in frame and "success_rate" in frame:
