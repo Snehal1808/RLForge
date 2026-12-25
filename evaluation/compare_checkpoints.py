@@ -59,10 +59,19 @@ def run_comparison(checkpoints, episodes=100, map_seed_start=9000,
                        "env_cfg": cfg["environment"], "algorithm": algorithm,
                        "device": device})
 
-    reference_env = loaded[0]["env_cfg"]
+    # Reward terms may intentionally differ between controlled experiments.
+    # Map generation and episode horizon must remain identical for pairing.
+    map_keys = ("grid_size", "obstacle_density", "max_steps", "random_map",
+                "ensure_path", "randomize_endpoints")
+    reference_map = {key: reference_env_value for key, reference_env_value
+                     in ((key, loaded[0]["env_cfg"].get(key)) for key in map_keys)}
     for item in loaded[1:]:
-        if item["env_cfg"] != reference_env:
-            raise ValueError("All checkpoints must use identical environment configurations for paired comparison.")
+        candidate_map = {key: item["env_cfg"].get(key) for key in map_keys}
+        if candidate_map != reference_map:
+            raise ValueError(
+                "Checkpoints must share map-generation settings and max_steps. "
+                "Reward settings may differ for controlled reward experiments."
+            )
 
     records = []
     for replicate in range(action_replicates):
